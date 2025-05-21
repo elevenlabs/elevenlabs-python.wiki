@@ -121,7 +121,7 @@ load_dotenv()
 
 ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY")
 
-elevenlabs = ElevenLabs(
+client = ElevenLabs(
     api_key=ELEVENLABS_API_KEY,
 )
 
@@ -135,19 +135,20 @@ request_ids = []
 audio_buffers = []
 
 for paragraph in paragraphs:
-    response = elevenlabs.text_to_speech.with_raw_response.convert("T7QGPtToiqH4S8VlIkMJ", {
-        "text": paragraph,
-        "model_id": "eleven_multilingual_v2",
-        "previous_request_ids": request_ids,
-    })
+    with client.text_to_speech.with_raw_response.convert(
+        text=paragraph,
+        voice_id="T7QGPtToiqH4S8VlIkMJ",
+        model_id="eleven_multilingual_v2",
+        previous_request_ids=request_ids
+    ) as response:
+        request_ids.append(response._response.headers.get("request-id"))
+        audio_data = b''.join(chunk for chunk in response.data)
+        audio_buffers.append(BytesIO(audio_data))
 
-    request_ids.append(response.raw_response.headers.get("request-id"))
-
-    audio_buffers.append(BytesIO(response.data))
-
-combined_stream = BytesIO(b''.join(audio_buffers))
+combined_stream = BytesIO(b''.join(buffer.getvalue() for buffer in audio_buffers))
 
 play(combined_stream)
+
 ```
 
 By using the new `withRawResponse()` method we can extract the request headers, which include the request ID. 
